@@ -35,13 +35,31 @@ jobs:
 
       # osu.Game references the patched osu-framework fork (UwpGameHost, GetUwpHost, Veldrid.D3D11...).
       # Without this checkout the build fails with CS0234 "osu.Framework.Graphics does not exist",
-      # because the NuGet framework has a different assembly layout. Override the repo/branch via
-      # repository secrets/variables if your fork lives elsewhere.
+      # because the NuGet framework has a different assembly layout.
+      #
+      # NOTE: FRAMEWORK_REPO must be set to YOUR fork of osu-framework that contains the Xbox
+      # patches (e.g. "peppy/osu-framework" if you forked from peppy). The default below points at
+      # the official upstream so CI never dies with "repository not found"; if your repo/branch is
+      # private, also create a secret named FRAMEWORK_TOKEN containing a personal access token
+      # with "repo" scope. Set it under repo Settings -> Secrets and variables -> Actions ->
+      # Variables -> New repository variable:  FRAMEWORK_REPO = <owner>/osu-framework
+      #                                          FRAMEWORK_REF = <your xbox branch name>
+      - name: Resolve framework repo (defaults to upstream so the run doesn't hard-fail)
+        id: fxrepo
+        shell: pwsh
+        run: |
+          $repo = "${{ vars.FRAMEWORK_REPO }}"
+          if ([string]::IsNullOrWhiteSpace($repo)) { $repo = "peppy/osu-framework" }
+          $ref  = "${{ vars.FRAMEWORK_REF }}"
+          if ([string]::IsNullOrWhiteSpace($ref))  { $ref  = "" }
+          "repo=$repo" | Out-File -FilePath $env:GITHUB_OUTPUT -Encoding utf8 -Append
+          "ref=$ref"  | Out-File -FilePath $env:GITHUB_OUTPUT -Encoding utf8 -Append
+
       - name: Checkout osu-framework fork
         uses: actions/checkout@v4
         with:
-          repository: ${{ vars.FRAMEWORK_REPO || 'bariscool1247-png/osu-framework' }}
-          ref: ${{ vars.FRAMEWORK_REF || 'xbox' }}
+          repository: ${{ steps.fxrepo.outputs.repo }}
+          ref: ${{ steps.fxrepo.outputs.ref }}
           path: .fx/osu-framework
           token: ${{ secrets.FRAMEWORK_TOKEN || github.token }}
 
