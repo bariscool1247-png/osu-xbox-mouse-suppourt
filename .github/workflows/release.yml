@@ -33,17 +33,29 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
+      # osu.Game references the patched osu-framework fork (UwpGameHost, GetUwpHost, Veldrid.D3D11...).
+      # Without this checkout the build fails with CS0234 "osu.Framework.Graphics does not exist",
+      # because the NuGet framework has a different assembly layout. Override the repo/branch via
+      # repository secrets/variables if your fork lives elsewhere.
+      - name: Checkout osu-framework fork
+        uses: actions/checkout@v4
+        with:
+          repository: ${{ vars.FRAMEWORK_REPO || 'bariscool1247-png/osu-framework' }}
+          ref: ${{ vars.FRAMEWORK_REF || 'xbox' }}
+          path: .fx/osu-framework
+          token: ${{ secrets.FRAMEWORK_TOKEN || github.token }}
+
       - name: Set up .NET 10 SDK
         uses: actions/setup-dotnet@v4
         with:
           dotnet-version: '10.0.x'
 
       - name: Restore
-        run: dotnet restore $env:PROJECT
+        run: dotnet restore $env:PROJECT -p:XboxFrameworkPath="$env:GITHUB_WORKSPACE\.fx\osu-framework"
 
       # Publishes the Native AOT build. Output goes to uwp-osu/bin/x64/Release/net10.0-windows.../publish
       - name: Publish (Native AOT)
-        run: dotnet publish $env:PROJECT -c Release -r win-x64 --self-contained true -p:XboxPort=true
+        run: dotnet publish $env:PROJECT -c Release -r win-x64 --self-contained true -p:XboxPort=true -p:XboxFrameworkPath="$env:GITHUB_WORKSPACE\.fx\osu-framework"
 
       # Dev-mode sideload packages don't need real signing; makeappx + Add-AppxPackage accepts an unsigned .appx.
       - name: Locate publish output
